@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$ModVersion = '1.3.4'
+$ModVersion = '1.3.5'
 $RepoSlug = 'Beatherr/PPGCoop-Mod'
 $PayloadItems = @('BepInEx', 'winhttp.dll', 'doorstop_config.ini', '.doorstop_version')
 $UninstallExtraItems = @('KURULUM.txt')
