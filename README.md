@@ -1,14 +1,14 @@
 # PPG Co-op Multiplayer (People Playground)
 
-> **İndir:** [Releases sayfasından `PPGCoop-v1.3.0.zip` dosyasını indir](https://github.com/Beatherr/PPGCoop-Mod/releases/latest)
-> *(**Tüm güncel People Playground sürümleri — Windows x64** ile uyumludur. Tüm oyuncuların aynı mod sürümünde **`v1.3.0`** olması yeterlidir.)*
+> **İndir:** [Releases sayfasından `PPGCoop-v1.3.1.zip` dosyasını indir](https://github.com/Beatherr/PPGCoop-Mod/releases/latest)
+> *(**Tüm güncel People Playground sürümleri — Windows x64** ile uyumludur. Tüm oyuncuların aynı mod sürümünde **`v1.3.1`** olması yeterlidir.)*
 
 ---
 
 ## İndirdikten Sonra Adım Adım Kurulum
 
 ### 1. İndir ve Klasöre Çıkar
-1. Yukarıdaki linkten **`PPGCoop-v1.3.0.zip`** dosyasını indir.
+1. Yukarıdaki linkten **`PPGCoop-v1.3.1.zip`** dosyasını indir.
 2. İndirdiğin ZIP dosyasına sağ tıkla → **Tümünü Ayıkla (Extract All)** → masaüstüne veya indirilenlere çıkar.
 
 ### 2. Tek Tıkla Otomatik Kur
