@@ -1,23 +1,23 @@
 # PPG Co-op Multiplayer (People Playground)
 
-> **İndir:** [Releases sayfasından `PPGCoop-v1.3.2.zip` dosyasını indir](https://github.com/Beatherr/PPGCoop-Mod/releases/latest)
-> *(**Tüm güncel People Playground sürümleri — Windows x64** ile uyumludur. Tüm oyuncuların aynı mod sürümünde **`v1.3.2`** olması yeterlidir.)*
+> **İndir:** [Releases sayfasından `PPGCoop-v1.3.3.zip` dosyasını indir](https://github.com/Beatherr/PPGCoop-Mod/releases/latest)
+> *(**Tüm güncel People Playground sürümleri — Windows x64** ile uyumludur. Tüm oyuncuların aynı mod sürümünde **`v1.3.3`** olması yeterlidir.)*
 
 ---
 
 ## İndirdikten Sonra Adım Adım Kurulum
 
 ### 1. İndir ve Klasöre Çıkar
-1. Yukarıdaki linkten **`PPGCoop-v1.3.2.zip`** dosyasını indir.
+1. Yukarıdaki linkten **`PPGCoop-v1.3.3.zip`** dosyasını indir.
 2. İndirdiğin ZIP dosyasına sağ tıkla → **Tümünü Ayıkla (Extract All)** → masaüstüne veya indirilenlere çıkar.
 
 ### 2. Tek Tıkla Otomatik Kur
 3. Çıkan klasörde sadece 3 öğe göreceksin (`KURULUM_BASLAT.bat`, `README.md`, `dosyalar`). **`KURULUM_BASLAT.bat`** dosyasına çift tıkla.
    - *(Windows "Bilgisayarınızı korudu" uyarısı çıkarsa **Ek bilgi → Yine de çalıştır** de.)*
 4. Açılan ekranda **`1`** yazıp **Enter**'a bas.
-   - Steam'deki `People Playground` klasörünü otomatik bulur ve dosyaları kopyalar.
-   - Oyun açıksa kapatmak için izin ister.
-   - Oyunun hiçbir orijinal dosyası değişmez.
+   - Steam'deki `People Playground` klasörünü otomatik bulur ve en güncel sürümü kurar.
+   - **Gelecekteki güncellemeler için yeni ZIP indirmene gerek yok:** aynı klasördeki `KURULUM_BASLAT.bat` → **`1`**'i tekrar çalıştırman yeterli; yeni sürümü GitHub'dan otomatik çekip günceller.
+   - Oyun açıksa kapatmak için izin ister; oyunun hiçbir orijinal dosyası değişmez.
 5. Kurulum bitince çıkan *"Oyunu şimdi başlatayım mı?"* sorusuna **`E`** yaz (veya oyunu Steam'den kendin aç).
    - *(İlk açılışta 2–3 saniye normalden geç açılabilir; bu normaldir.)*
 

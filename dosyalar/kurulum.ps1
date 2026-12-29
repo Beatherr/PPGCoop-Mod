@@ -2,6 +2,8 @@ param(
     [switch]$DetectOnly,
     [switch]$AutoInstall,
     [switch]$AutoUninstall,
+    [switch]$ForceOnline,
+    [switch]$OfflineOnly,
     [string]$TargetDir
 )
 
@@ -9,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$ModVersion = '1.3.2'
+$ModVersion = '1.3.3'
 $RepoSlug = 'Beatherr/PPGCoop-Mod'
 $PayloadItems = @('BepInEx', 'winhttp.dll', 'doorstop_config.ini', '.doorstop_version')
 $UninstallExtraItems = @('KURULUM.txt')
@@ -119,37 +121,110 @@ function Ensure-GameClosed([string]$PpgDir, [bool]$NonInteractive) {
     return $false
 }
 
-function Resolve-PayloadSource {
-    # Offline mode 1: kurulum.ps1 is inside dosyalar/ alongside BepInEx & winhttp.dll
-    if ((Test-Path (Join-Path $ScriptDir 'BepInEx\plugins\PPGCoop.dll')) -and (Test-Path (Join-Path $ScriptDir 'winhttp.dll'))) {
-        return @{ Dir = $ScriptDir; IsTemp = $false }
+function Compare-SemVer([string]$A, [string]$B) {
+    try {
+        $va = [System.Version](($A -replace '^[^0-9]*', '') -replace '[^0-9.].*$', '')
+        $vb = [System.Version](($B -replace '^[^0-9]*', '') -replace '[^0-9.].*$', '')
+        return $va.CompareTo($vb)
+    } catch {
+        return 0
     }
+}
 
-    # Offline mode 2: dosyalar/ subfolder next to kurulum.ps1
+function Find-LocalPayloadDir {
+    if ((Test-Path (Join-Path $ScriptDir 'BepInEx\plugins\PPGCoop.dll')) -and (Test-Path (Join-Path $ScriptDir 'winhttp.dll'))) {
+        return $ScriptDir
+    }
     $subDir = Join-Path $ScriptDir 'dosyalar'
     if ((Test-Path (Join-Path $subDir 'BepInEx\plugins\PPGCoop.dll')) -and (Test-Path (Join-Path $subDir 'winhttp.dll'))) {
-        return @{ Dir = $subDir; IsTemp = $false }
+        return $subDir
+    }
+    return $null
+}
+
+function Resolve-PayloadSource {
+    $localDir = Find-LocalPayloadDir
+    if ($OfflineOnly -and $localDir) {
+        return @{ Dir = $localDir; IsTemp = $false; Version = $ModVersion }
     }
 
-    # Online standalone mode: download latest official release ZIP from GitHub
-    Write-Host '[*] Yerel mod dosyalari bulunamadi, GitHub Releases uzerinden indiriliyor...' -ForegroundColor Cyan
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    try {
-        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$RepoSlug/releases/latest" -Headers @{'User-Agent'='PPGCoopInstaller'}
-        $asset = $rel.assets | Where-Object { $_.name -like 'PPGCoop-*.zip' } | Select-Object -First 1
-        if (-not $asset) { throw 'Release icinde PPGCoop ZIP dosyasi bulunamadi.' }
+    # Always check GitHub Beatherr/PPGCoop-Mod latest release first so old installers auto-update seamlessly
+    $remoteRel = $null
+    $remoteVer = $null
+    $remoteAsset = $null
+    if (-not $OfflineOnly) {
+        Write-Host '[*] GitHub uzerinden en son surum kontrol ediliyor...' -ForegroundColor Cyan
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        try {
+            $remoteRel = Invoke-RestMethod -Uri "https://api.github.com/repos/$RepoSlug/releases/latest" -Headers @{'User-Agent'='PPGCoopInstaller'} -TimeoutSec 6
+            if ($remoteRel -and $remoteRel.tag_name) {
+                $remoteVer = ($remoteRel.tag_name -replace '^[vV]', '').Trim()
+                $remoteAsset = $remoteRel.assets | Where-Object { $_.name -like 'PPGCoop-*.zip' } | Select-Object -First 1
+            }
+        } catch {
+            $remoteRel = $null
+        }
+    }
 
+    $needDownload = $false
+    if (-not $localDir) {
+        $needDownload = $true
+    } elseif ($ForceOnline -and $remoteAsset) {
+        $needDownload = $true
+    } elseif ($remoteAsset -and -not [string]::IsNullOrWhiteSpace($remoteVer)) {
+        if ((Compare-SemVer $remoteVer $ModVersion) -gt 0) {
+            Write-Host "[!] Yeni surum bulundu: v$remoteVer (sendeki paket: v$ModVersion)" -ForegroundColor Yellow
+            $needDownload = $true
+        } else {
+            Write-Host "[OK] Paketteki surum (v$ModVersion) zaten en guncel surum!" -ForegroundColor Green
+        }
+    } elseif ($localDir) {
+        Write-Host "[!] GitHub surum kontrolu yapilamadi (cevrimdisi?), yerel paketten kuruluyor (v$ModVersion)..." -ForegroundColor Yellow
+    }
+
+    if (-not $needDownload -and $localDir) {
+        return @{ Dir = $localDir; IsTemp = $false; Version = $ModVersion }
+    }
+
+    if (-not $remoteAsset) {
+        if ($localDir) {
+            Write-Host "[!] Uzak paket bulunamadi, yerel paketten kuruluyor (v$ModVersion)..." -ForegroundColor Yellow
+            return @{ Dir = $localDir; IsTemp = $false; Version = $ModVersion }
+        }
+        throw "GitHub'dan en son surum indirilemedi. Internet baglantini kontrol edip tekrar dene veya Releases sayfasindan ZIP indir."
+    }
+
+    try {
         $tmpRoot = Join-Path $env:TEMP ("PPGCoop_Install_" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
         New-Item -ItemType Directory -Force -Path $tmpRoot | Out-Null
-        $zipFile = Join-Path $tmpRoot $asset.name
-        Write-Host "    Indiriliyor: $($asset.name)..." -ForegroundColor Gray
-        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zipFile -UseBasicParsing
+        $zipFile = Join-Path $tmpRoot $remoteAsset.name
+        Write-Host "[*] En son surum indiriliyor: $($remoteAsset.name) (v$remoteVer)..." -ForegroundColor Cyan
+        Invoke-WebRequest -Uri $remoteAsset.browser_download_url -OutFile $zipFile -UseBasicParsing -TimeoutSec 30
         $extractDir = Join-Path $tmpRoot 'extracted'
         Expand-Archive -Path $zipFile -DestinationPath $extractDir -Force
         $payloadDir = Join-Path $extractDir 'dosyalar'
         if (-not (Test-Path (Join-Path $payloadDir 'winhttp.dll'))) { $payloadDir = $extractDir }
-        return @{ Dir = $payloadDir; IsTemp = $true; TempRoot = $tmpRoot }
+
+        # Keep local installer folder refreshed when writable so future runs know they're updated
+        if ($localDir) {
+            try {
+                $newDll = Join-Path $payloadDir 'BepInEx\plugins\PPGCoop.dll'
+                $newScript = Join-Path $payloadDir 'kurulum.ps1'
+                if (Test-Path $newDll) {
+                    Copy-Item -Path $newDll -Destination (Join-Path $localDir 'BepInEx\plugins\PPGCoop.dll') -Force -ErrorAction SilentlyContinue
+                }
+                if (Test-Path $newScript) {
+                    Copy-Item -Path $newScript -Destination (Join-Path $ScriptDir 'kurulum.ps1') -Force -ErrorAction SilentlyContinue
+                }
+            } catch { }
+        }
+
+        return @{ Dir = $payloadDir; IsTemp = $true; TempRoot = $tmpRoot; Version = $(if ($remoteVer) { $remoteVer } else { $ModVersion }) }
     } catch {
+        if ($localDir) {
+            Write-Host "[!] Indirme basarisiz ($($_.Exception.Message)), yerel paketten kuruluyor (v$ModVersion)..." -ForegroundColor Yellow
+            return @{ Dir = $localDir; IsTemp = $false; Version = $ModVersion }
+        }
         throw "GitHub'dan indirilemedi ($($_.Exception.Message)). Lutfen tam ZIP paketini indirip icindeki KURULUM_BASLAT.bat dosyasini calistirin."
     }
 }
@@ -159,6 +234,7 @@ function Install-Mod([string]$PpgDir, [bool]$NonInteractive) {
 
     $srcInfo = Resolve-PayloadSource
     $srcDir = $srcInfo.Dir
+    $installedVer = if ($srcInfo.Version) { $srcInfo.Version } else { $ModVersion }
     try {
         $normSrc = [IO.Path]::GetFullPath($srcDir).TrimEnd('\')
         $normDst = [IO.Path]::GetFullPath($PpgDir).TrimEnd('\')
@@ -180,7 +256,7 @@ function Install-Mod([string]$PpgDir, [bool]$NonInteractive) {
         if ((Test-Path $dllCheck) -and (Test-Path $winhttpCheck)) {
             Write-Host ''
             Write-Host '============================================================' -ForegroundColor Green
-            Write-Host "   KURULUM BASARIYLA TAMAMLANDI! (v$ModVersion)" -ForegroundColor Green
+            Write-Host "   KURULUM BASARIYLA TAMAMLANDI! (v$installedVer)" -ForegroundColor Green
             Write-Host '============================================================' -ForegroundColor Green
             Write-Host "  Konum   : $PpgDir" -ForegroundColor Gray
             Write-Host '  [F8]    : Co-op menusunu acar / gizler (tekerlekle kaydir)' -ForegroundColor White
@@ -268,7 +344,7 @@ if ($detected) {
 }
 
 Write-Host ''
-Write-Host '  [1] PPG Co-op Kur / Guncelle (Onerilen)' -ForegroundColor Cyan
+Write-Host '  [1] PPG Co-op Kur / En Son Surume Guncelle (Otomatik)' -ForegroundColor Cyan
 Write-Host '  [2] PPG Co-op Kaldir (Uninstall)' -ForegroundColor Yellow
 Write-Host '  [3] Farkli Oyun Klasoru Sec' -ForegroundColor Gray
 Write-Host '  [0] Cikis' -ForegroundColor DarkGray
